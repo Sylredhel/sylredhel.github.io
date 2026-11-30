@@ -1,0 +1,1219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sylredhel — Audio DSP Tools</title>
+
+  <!-- Google Fonts: Cormorant Garamond (Editorial Serif), Inter (UI), IBM Plex Mono (Technical Metadata) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: '#2f2c28',
+            'ink-soft': '#5e584e',
+            'ink-muted': '#9b9283',
+            'paper-card': '#faf6ec',
+            sage: '#2f8578',
+            cerulean: '#2f6f99',
+            kraft: '#b2622e',
+            gold: '#c0842c'
+          },
+          fontFamily: {
+            serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* =========================================================================
+       SKETCHBOOK PAPER SURFACE & GRAPHITE DESIGN TOKENS
+       ========================================================================= */
+    :root {
+      --paper-top: #f7f2e6;
+      --paper-bottom: #ece3cf;
+      --paper-card: #faf6ec;
+      --ink: #2f2c28;
+      --ink-soft: #5e584e;
+      --ink-muted: #9b9283;
+      --sage: #2f8578;
+      --cerulean: #2f6f99;
+      --kraft: #b2622e;
+      --gold: #c0842c;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      min-height: 100%;
+      margin: 0;
+      color: var(--ink);
+      background-color: var(--paper-top);
+      /* Warm cream sketchbook paper gradient with soft ambient paper light */
+      background-image:
+        radial-gradient(circle at 16% 10%, rgba(255, 253, 246, 0.8) 0%, transparent 46%),
+        radial-gradient(circle at 86% 86%, rgba(192, 132, 44, 0.08) 0%, transparent 44%),
+        linear-gradient(180deg, var(--paper-top) 0%, var(--paper-bottom) 100%);
+      background-attachment: fixed;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      overflow-x: hidden;
+    }
+
+    /* Subtle sketchbook ruled + faint vertical margin/grid paper texture */
+    .sketchbook-paper-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 31px,
+          rgba(155, 146, 131, 0.14) 31px,
+          rgba(155, 146, 131, 0.14) 32px
+        ),
+        repeating-linear-gradient(
+          to right,
+          transparent 0px,
+          transparent 31px,
+          rgba(155, 146, 131, 0.06) 31px,
+          rgba(155, 146, 131, 0.06) 32px
+        );
+    }
+
+    /* Centered single-column page wrapper */
+    .page-column {
+      max-width: 720px;
+      padding-top: clamp(44px, 8vh, 88px);
+      padding-bottom: clamp(40px, 6vh, 72px);
+    }
+
+    /* =========================================================================
+       HAND-SKETCHED PLUGIN CARD WITH PER-CARD CSS CUSTOM PROPERTIES
+       ========================================================================= */
+    .fairy-card {
+      --card-accent: #2f8578;
+      --card-accent-soft: rgba(47, 133, 120, 0.11);
+      position: relative;
+      background: var(--paper-card);
+      border: 1.5px solid rgba(47, 44, 40, 0.56);
+      border-radius: 12px;
+      box-shadow: 3px 3px 0 rgba(47, 44, 40, 0.08);
+      transition:
+        transform 210ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 200ms ease,
+        box-shadow 210ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 200ms ease;
+    }
+
+    /* Subtle second-pass graphite pencil outline */
+    .fairy-card::after {
+      content: "";
+      position: absolute;
+      inset: -3px -2px -2px -3px;
+      border: 1px solid rgba(47, 44, 40, 0.2);
+      border-radius: 14px 11px 13px 12px;
+      transform: rotate(-0.24deg);
+      pointer-events: none;
+      transition:
+        border-color 200ms ease,
+        transform 210ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .fairy-card:hover,
+    .fairy-card:focus-within {
+      transform: translateY(-2px);
+      background: #fdfaf3;
+      border-color: var(--card-accent);
+      box-shadow:
+        4px 5px 0 var(--card-accent-soft),
+        0 10px 24px rgba(47, 44, 40, 0.07);
+    }
+
+    .fairy-card:hover::after,
+    .fairy-card:focus-within::after {
+      border-color: color-mix(in srgb, var(--card-accent) 40%, transparent);
+      transform: rotate(0.2deg) translate(1px, 1px);
+    }
+
+    .fairy-icon-box {
+      width: 48px;
+      height: 48px;
+      border-radius: 10px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--card-accent-soft);
+      border: 1px solid color-mix(in srgb, var(--card-accent) 34%, transparent);
+      transition: border-color 200ms ease, background-color 200ms ease;
+    }
+
+    .fairy-card:hover .fairy-icon-box {
+      border-color: color-mix(in srgb, var(--card-accent) 56%, transparent);
+    }
+
+    .fairy-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.55rem;
+      line-height: 1.15;
+      font-weight: 600;
+      color: var(--ink);
+      transition: color 200ms ease;
+    }
+
+    .fairy-card:hover .fairy-title {
+      color: var(--card-accent);
+    }
+
+    .fairy-version {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 500;
+      line-height: 1;
+      padding: 4px 8px;
+      border-radius: 999px;
+      color: var(--card-accent);
+      background: var(--card-accent-soft);
+      border: 1px solid color-mix(in srgb, var(--card-accent) 36%, transparent);
+    }
+
+    /* Two-column side-by-side OS download buttons (stack cleanly below 560px) */
+    .download-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 559px) {
+      .download-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .dl-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      min-height: 46px;
+      text-decoration: none;
+      color: var(--ink);
+      background: rgba(247, 242, 230, 0.75);
+      border: 1.25px solid rgba(47, 44, 40, 0.28);
+      border-radius: 9px;
+      transition:
+        background-color 180ms ease,
+        border-color 180ms ease,
+        color 180ms ease,
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 180ms ease;
+    }
+
+    .dl-btn:hover,
+    .dl-btn:focus-visible {
+      background: var(--card-accent);
+      border-color: var(--card-accent);
+      color: #faf6ec;
+      box-shadow: 0 4px 12px var(--card-accent-soft);
+      transform: translateY(-1px);
+      outline: none;
+    }
+
+    .dl-btn:active {
+      transform: translateY(0);
+    }
+
+    .dl-btn-format {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      font-weight: 500;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: var(--card-accent);
+      background: var(--card-accent-soft);
+      border: 1px solid color-mix(in srgb, var(--card-accent) 26%, transparent);
+      transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+    }
+
+    .dl-btn:hover .dl-btn-format,
+    .dl-btn:focus-visible .dl-btn-format {
+      color: #faf6ec;
+      background: rgba(250, 246, 236, 0.18);
+      border-color: rgba(250, 246, 236, 0.32);
+    }
+
+    .dl-arrow-glyph {
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dl-btn:hover .dl-arrow-glyph,
+    .dl-btn:focus-visible .dl-arrow-glyph {
+      transform: translateY(2px);
+    }
+
+    /* =========================================================================
+       SKETCHBOOK INSTALL PATHS HELPER BOX & TAB SWITCHER
+       ========================================================================= */
+    .note-box {
+      background: rgba(250, 246, 236, 0.84);
+      border: 1.25px dashed rgba(47, 44, 40, 0.32);
+      border-radius: 12px;
+    }
+
+    .os-tab {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.74rem;
+      font-weight: 500;
+      padding: 5px 12px;
+      border-radius: 7px;
+      color: var(--ink-soft);
+      background: transparent;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease;
+    }
+
+    .os-tab:hover {
+      color: var(--ink);
+    }
+
+    .os-tab[aria-selected="true"] {
+      color: var(--ink);
+      background: var(--paper-card);
+      border-color: rgba(47, 44, 40, 0.28);
+      box-shadow: 1.5px 1.5px 0 rgba(47, 44, 40, 0.08);
+    }
+
+    .path-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      max-width: 100%;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px dashed rgba(47, 44, 40, 0.3);
+      background: var(--paper-card);
+      color: var(--ink);
+      cursor: pointer;
+      transition: border-color 160ms ease, background-color 160ms ease;
+    }
+
+    .path-badge:hover,
+    .path-badge:focus-visible {
+      border-color: var(--sage);
+      background: #fdfaf3;
+      outline: none;
+    }
+
+    .copy-feedback {
+      opacity: 0;
+      transform: translateY(2px);
+      transition: opacity 180ms ease, transform 180ms ease;
+      pointer-events: none;
+    }
+
+    .copy-feedback.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Gentle entrance reveal */
+    @keyframes paperReveal {
+      from {
+        opacity: 0;
+        transform: translateY(7px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .reveal {
+      animation: paperReveal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .reveal-1 { animation-delay: 65ms; }
+    .reveal-2 { animation-delay: 130ms; }
+    .reveal-3 { animation-delay: 195ms; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .reveal, .reveal-1, .reveal-2, .reveal-3 {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased selection:bg-sage/20 selection:text-ink relative">
+
+  <!-- Subtle fixed sketchbook ruled/grid paper background -->
+  <div class="sketchbook-paper-grid" aria-hidden="true"></div>
+
+  <!-- Faint inline SVG paper fiber grain (no external images) -->
+  <svg
+    class="pointer-events-none fixed inset-0 h-full w-full opacity-[0.028] z-0"
+    aria-hidden="true"
+  >
+    <filter id="sketchPaperGrain">
+      <feTurbulence
+        type="fractalNoise"
+        baseFrequency="0.82"
+        numOctaves="3"
+        stitchTiles="stitch"
+      />
+    </filter>
+    <rect width="100%" height="100%" filter="url(#sketchPaperGrain)" />
+  </svg>
+
+  <!-- Centered single-column page layout (max-width: 720px) -->
+  <div class="page-column relative z-10 min-h-screen mx-auto px-5 sm:px-8 flex flex-col justify-between">
+
+    <div>
+      <!-- =====================================================================
+           1. MINIMALIST HEADER (PLAIN ITALIC TEXT ONLY — NO LOGO OR ICON)
+           ===================================================================== -->
+      <header class="reveal mb-10 sm:mb-12 pb-6 border-b border-dashed border-ink/20">
+        <h1 class="font-serif italic font-medium text-[2.35rem] sm:text-[2.75rem] leading-none tracking-[0.02em] text-ink-soft m-0">
+          Sylredhel
+        </h1>
+        <p class="mt-2.5 mb-0 font-mono text-[12px] tracking-[0.02em] text-ink-muted">
+          Audio DSP Tools · Windows &amp; macOS
+        </p>
+      </header>
+
+      <main>
+        <!-- ===================================================================
+             2. PLUGIN CARDS STACK (RENDERED FROM PLUGINS JS ARRAY)
+             =================================================================== -->
+        <section
+          id="pluginList"
+          aria-label="Sylredhel Audio Plugins"
+          class="reveal reveal-1 flex flex-col gap-5"
+        ></section>
+
+        <!-- ===================================================================
+             3. MINIMALIST INSTALL PATHS HELPER (WINDOWS / MACOS TABS)
+             =================================================================== -->
+        <section
+          aria-label="Plugin Installation Paths"
+          class="reveal reveal-2 note-box mt-8 p-4 sm:p-5"
+        >
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+            <span class="font-mono text-[11.5px] uppercase tracking-[0.06em] text-ink-soft">
+              Install Paths
+            </span>
+
+            <!-- Compact OS Tab Switcher -->
+            <div
+              role="tablist"
+              aria-label="Operating System"
+              class="inline-flex items-center gap-1 rounded-lg bg-ink/[0.05] p-1"
+            >
+              <button
+                id="tabWindows"
+                type="button"
+                role="tab"
+                aria-selected="true"
+                aria-controls="panelWindows"
+                data-os="windows"
+                class="os-tab"
+              >
+                Windows
+              </button>
+              <button
+                id="tabMacos"
+                type="button"
+                role="tab"
+                aria-selected="false"
+                aria-controls="panelMacos"
+                data-os="macos"
+                class="os-tab"
+              >
+                macOS
+              </button>
+            </div>
+          </div>
+
+          <!-- Windows Install Path Panel -->
+          <div
+            id="panelWindows"
+            role="tabpanel"
+            aria-labelledby="tabWindows"
+            class="space-y-2.5"
+          >
+            <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-soft">
+              <span class="font-mono text-[11px] text-ink-muted w-10">VST3</span>
+              <button
+                type="button"
+                class="path-badge js-copy-path"
+                data-copy-path="C:\Program Files\Common Files\VST3\"
+                title="Click to copy Windows VST3 folder path"
+              >
+                <code class="font-mono text-[11.5px] sm:text-xs break-all text-left">C:\Program Files\Common Files\VST3\</code>
+                <svg class="w-3.5 h-3.5 text-ink-muted shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+              </button>
+              <span class="copy-feedback font-mono text-[11px] font-medium text-sage" role="status" aria-live="polite">
+                copied!
+              </span>
+            </div>
+          </div>
+
+          <!-- macOS Install Paths Panel -->
+          <div
+            id="panelMacos"
+            role="tabpanel"
+            aria-labelledby="tabMacos"
+            class="hidden space-y-2.5"
+          >
+            <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-soft">
+              <span class="font-mono text-[11px] text-ink-muted w-10">VST3</span>
+              <button
+                type="button"
+                class="path-badge js-copy-path"
+                data-copy-path="/Library/Audio/Plug-Ins/VST3/"
+                title="Click to copy macOS VST3 folder path"
+              >
+                <code class="font-mono text-[11.5px] sm:text-xs break-all text-left">/Library/Audio/Plug-Ins/VST3/</code>
+                <svg class="w-3.5 h-3.5 text-ink-muted shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+              </button>
+              <span class="copy-feedback font-mono text-[11px] font-medium text-sage" role="status" aria-live="polite">
+                copied!
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-soft">
+              <span class="font-mono text-[11px] text-ink-muted w-10">AU</span>
+              <button
+                type="button"
+                class="path-badge js-copy-path"
+                data-copy-path="/Library/Audio/Plug-Ins/Components/"
+                title="Click to copy macOS Audio Unit (Components) folder path"
+              >
+                <code class="font-mono text-[11.5px] sm:text-xs break-all text-left">/Library/Audio/Plug-Ins/Components/</code>
+                <svg class="w-3.5 h-3.5 text-ink-muted shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2"></rect>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                </svg>
+              </button>
+              <span class="copy-feedback font-mono text-[11px] font-medium text-sage" role="status" aria-live="polite">
+                copied!
+              </span>
+            </div>
+
+            <p class="pt-1 mb-0 text-[12px] leading-relaxed text-ink-soft">
+              Unsigned Universal binary (Apple Silicon &amp; Intel). Each ZIP includes
+              <code class="font-mono text-[11px] text-ink bg-ink/[0.06] px-1.5 py-0.5 rounded">readme.txt</code>
+              with copy-paste Terminal
+              <code class="font-mono text-[11px] text-ink bg-ink/[0.06] px-1.5 py-0.5 rounded">xattr -cr</code>
+              commands for Gatekeeper.
+            </p>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- =======================================================================
+         4. FOOTER — SIGNATURE & FAIRY DUST TOGGLE
+         ======================================================================= -->
+    <footer class="reveal reveal-3 mt-14 sm:mt-16 pt-5 border-t border-dashed border-ink/25 flex items-center justify-between gap-4">
+      <span class="font-serif italic text-[1.15rem] text-ink-soft tracking-[0.02em]">
+        — Sylredhel
+      </span>
+
+      <button
+        id="fairyDustToggle"
+        type="button"
+        aria-pressed="true"
+        title="Toggle fairy stardust cursor trail"
+        class="inline-flex items-center gap-1.5 rounded-full border border-ink/25 bg-paper-card/85 hover:border-ink/45 px-3 py-1.5 font-mono text-[11px] text-ink-soft hover:text-ink transition-colors cursor-pointer select-none"
+      >
+        <span aria-hidden="true" class="text-gold">✦</span>
+        <span id="fairyDustLabel">fairy dust: on</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- Full-viewport DPR-scaled Fairy Stardust cursor trail canvas -->
+  <canvas
+    id="fairyDustCanvas"
+    aria-hidden="true"
+    style="position: fixed; inset: 0; pointer-events: none; z-index: 9999;"
+  ></canvas>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =======================================================================
+         PLUGINS CATALOG
+         Append new Sylredhel DSP tools to this array to automatically render
+         a matching sketchbook card with dual Windows/macOS downloads.
+         ======================================================================= */
+      const PLUGINS = [
+        {
+          name: 'Origami Fairy',
+          version: 'v2.1.0',
+          description: 'Detail-preserving wavefolder & saturator with input envelope follower and C² continuous folding.',
+          accent: '#2f8578',
+          accentSoft: 'rgba(47, 133, 120, 0.11)',
+          windowsUrl: 'https://github.com/Sylredhel/Origami-Fairy/releases/download/fae/Sylredhel-OrigamiFairy-v2.1.0-Windows-VST3.zip',
+          macosUrl: 'https://github.com/Sylredhel/Origami-Fairy/releases/download/fae/Sylredhel-OrigamiFairy-v2.1.0-macOS-VST3-AU.zip',
+          // Hand-drawn folded origami diamond SVG
+          icon: `
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M12 2.4 L21 12 L12 13.6 Z" fill="rgba(47, 133, 120, 0.20)" />
+              <path d="M12 2.4 L21.2 12 L12 21.6 L2.8 12 Z" stroke="#2f2c28" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M12 2.6 V21.4" stroke="#2f8578" stroke-width="1.25" stroke-linecap="round" />
+              <path d="M3.4 12 H20.6" stroke="#2f2c28" stroke-width="1.05" stroke-linecap="round" stroke-dasharray="2.1 2.1" />
+            </svg>
+          `
+        },
+        {
+          name: 'Slippery Fairy',
+          version: 'v2.0.0',
+          description: 'Asymmetrical slew-rate limiter & phase manipulator with independent RISE/FALL dynamics.',
+          accent: '#2f6f99',
+          accentSoft: 'rgba(47, 111, 153, 0.11)',
+          windowsUrl: 'https://github.com/Sylredhel/Slippery-Fairy/releases/download/fae/Sylredhel-SlipperyFairy-v2.0.0-Windows-VST3.zip',
+          macosUrl: 'https://github.com/Sylredhel/Slippery-Fairy/releases/download/fae/Sylredhel-SlipperyFairy-v2.0.0-macOS-VST3-AU.zip',
+          // Hand-drawn water droplet with asymmetrical phase/slew curve SVG
+          icon: `
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path
+                d="M12 2.4 C12 2.4 6.6 9.1 6.6 13.0 C6.6 16.0 9.0 18.3 12 18.3 C15.0 18.3 17.4 16.0 17.4 13.0 C17.4 9.1 12 2.4 12 2.4 Z"
+                fill="rgba(47, 111, 153, 0.20)"
+                stroke="#2f2c28"
+                stroke-width="1.45"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M9.6 11.4 C9.1 12.6 9.3 14.0 10.2 14.9"
+                stroke="#faf6ec"
+                stroke-width="1.35"
+                stroke-linecap="round"
+              />
+              <path
+                d="M4.2 21.0 C7.5 18.8 10.0 22.3 14.6 20.6 C16.9 19.8 18.4 19.6 20.0 20.4"
+                stroke="#2f6f99"
+                stroke-width="1.3"
+                stroke-linecap="round"
+              />
+            </svg>
+          `
+        },
+        {
+          name: 'Sandpaper Fairy',
+          version: 'v3.2.0',
+          description: 'Level-independent crest-factor compressor & crest-driven tube saturator with sidechain filter.',
+          accent: '#b2622e',
+          accentSoft: 'rgba(178, 98, 46, 0.11)',
+          windowsUrl: 'https://github.com/Sylredhel/Sandpaper-Fairy/releases/download/fae/Sylredhel-SandpaperFairy-v3.2.0-Windows-VST3.zip',
+          macosUrl: 'https://github.com/Sylredhel/Sandpaper-Fairy/releases/download/fae/Sylredhel-SandpaperFairy-v3.2.0-macOS-VST3-AU.zip',
+          // Hand-drawn kraft sandpaper swatch with folded corner & grit dots SVG
+          icon: `
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path
+                d="M4.2 4.6 H16.2 L19.8 8.2 V19.4 H4.2 Z"
+                fill="rgba(178, 98, 46, 0.20)"
+                stroke="#2f2c28"
+                stroke-width="1.45"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M16.2 4.6 V8.2 H19.8"
+                stroke="#2f2c28"
+                stroke-width="1.2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="8.0" cy="8.6" r="0.85" fill="#b2622e" />
+              <circle cx="11.6" cy="9.2" r="0.75" fill="#2f2c28" />
+              <circle cx="7.4" cy="12.4" r="0.75" fill="#2f2c28" />
+              <circle cx="10.8" cy="12.8" r="0.9" fill="#b2622e" />
+              <circle cx="14.6" cy="12.0" r="0.8" fill="#b2622e" />
+              <circle cx="8.4" cy="16.0" r="0.85" fill="#b2622e" />
+              <circle cx="12.4" cy="16.2" r="0.75" fill="#2f2c28" />
+              <circle cx="16.0" cy="15.6" r="0.85" fill="#b2622e" />
+            </svg>
+          `
+        }
+        /* Template for future Sylredhel plugins:
+        ,{
+          name: 'Tube Fairy',
+          version: 'v1.0.0',
+          description: 'Variable-mu vacuum tube compressor with transformer saturation.',
+          accent: '#8c5a3c',
+          accentSoft: 'rgba(140, 90, 60, 0.11)',
+          windowsUrl: 'https://github.com/Sylredhel/Tube-Fairy/releases/download/fae/Sylredhel-TubeFairy-v1.0.0-Windows-VST3.zip',
+          macosUrl: 'https://github.com/Sylredhel/Tube-Fairy/releases/download/fae/Sylredhel-TubeFairy-v1.0.0-macOS-VST3-AU.zip',
+          icon: `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="7" y="4" width="10" height="14" rx="5" fill="rgba(140,90,60,0.18)" stroke="#2f2c28" stroke-width="1.45"/><path d="M9 18 V20.5 M12 18 V21 M15 18 V20.5" stroke="#2f2c28" stroke-width="1.25" stroke-linecap="round"/></svg>`
+        }
+        */
+      ];
+
+      /**
+       * Returns the crisp download arrow SVG used inside OS download buttons.
+       */
+      function getDownloadArrowSvg() {
+        return `
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" class="shrink-0" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <g class="dl-arrow-glyph">
+              <path
+                d="M12 4.5 V15 M7.8 11.2 L12 15.4 L16.2 11.2"
+                stroke="currentColor"
+                stroke-width="1.75"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </g>
+            <path
+              d="M5.5 19.2 H18.5"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+            />
+          </svg>
+        `;
+      }
+
+      /**
+       * Renders each plugin in PLUGINS as a sketchbook card with CSS custom
+       * properties (--card-accent, --card-accent-soft) and side-by-side
+       * Windows and macOS download links.
+       */
+      function renderPluginCards() {
+        const container = document.getElementById('pluginList');
+        if (!container) return;
+        container.innerHTML = '';
+
+        const arrowSvg = getDownloadArrowSvg();
+
+        PLUGINS.forEach((plugin) => {
+          const card = document.createElement('article');
+          card.className = 'fairy-card p-5 sm:p-6';
+          card.style.setProperty('--card-accent', plugin.accent);
+          card.style.setProperty('--card-accent-soft', plugin.accentSoft);
+
+          card.innerHTML = `
+            <div class="flex items-start gap-4">
+              <div class="fairy-icon-box mt-0.5">
+                ${plugin.icon}
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2.5">
+                  <h2 class="fairy-title m-0">${plugin.name}</h2>
+                  <span class="fairy-version">${plugin.version}</span>
+                </div>
+                <p class="mt-1.5 mb-0 text-[13.5px] sm:text-[14px] text-ink-soft leading-relaxed">
+                  ${plugin.description}
+                </p>
+              </div>
+            </div>
+
+            <div class="download-grid mt-4 pt-4 border-t border-dashed border-ink/15">
+              <a
+                href="${plugin.windowsUrl}"
+                target="_blank"
+                rel="noopener noreferrer"
+                download
+                class="dl-btn"
+                aria-label="Download ${plugin.name} ${plugin.version} for Windows (VST3)"
+              >
+                <span class="flex items-center gap-2 min-w-0">
+                  <span class="text-[13.5px] font-medium">Windows</span>
+                  <span class="dl-btn-format">VST3</span>
+                </span>
+                ${arrowSvg}
+              </a>
+
+              <a
+                href="${plugin.macosUrl}"
+                target="_blank"
+                rel="noopener noreferrer"
+                download
+                class="dl-btn"
+                aria-label="Download ${plugin.name} ${plugin.version} for macOS (VST3 and AU)"
+              >
+                <span class="flex items-center gap-2 min-w-0">
+                  <span class="text-[13.5px] font-medium">macOS</span>
+                  <span class="dl-btn-format">VST3 · AU</span>
+                </span>
+                ${arrowSvg}
+              </a>
+            </div>
+          `;
+
+          container.appendChild(card);
+        });
+      }
+
+      /**
+       * Initializes the Windows / macOS tab switcher and auto-selects macOS
+       * when the visitor is browsing from a Mac.
+       */
+      function setupInstallTabs() {
+        const tabs = Array.from(document.querySelectorAll('.os-tab'));
+        const panelWin = document.getElementById('panelWindows');
+        const panelMac = document.getElementById('panelMacos');
+        if (!tabs.length || !panelWin || !panelMac) return;
+
+        function activateOs(os) {
+          const isMac = os === 'macos';
+          tabs.forEach((tab) => {
+            const active = tab.dataset.os === os;
+            tab.setAttribute('aria-selected', String(active));
+          });
+          panelWin.classList.toggle('hidden', isMac);
+          panelMac.classList.toggle('hidden', !isMac);
+        }
+
+        tabs.forEach((tab) => {
+          tab.addEventListener('click', () => {
+            activateOs(tab.dataset.os);
+          });
+        });
+
+        // Subtle platform default while keeping manual switching effortless
+        const platformStr = (navigator.userAgentData && navigator.userAgentData.platform)
+          || navigator.platform
+          || navigator.userAgent
+          || '';
+        if (/mac/i.test(platformStr)) {
+          activateOs('macos');
+        }
+      }
+
+      /**
+       * Wires click-to-copy behavior for all install path badges using
+       * document.execCommand('copy') for reliable clipboard access inside iframes.
+       */
+      function setupPathCopyButtons() {
+        const buttons = document.querySelectorAll('.js-copy-path');
+        buttons.forEach((btn) => {
+          let feedbackTimer = null;
+          btn.addEventListener('click', () => {
+            const pathText = btn.getAttribute('data-copy-path') || '';
+            const feedback = btn.nextElementSibling;
+            let copied = false;
+
+            try {
+              const textarea = document.createElement('textarea');
+              textarea.value = pathText;
+              textarea.setAttribute('readonly', '');
+              textarea.style.position = 'fixed';
+              textarea.style.left = '-9999px';
+              document.body.appendChild(textarea);
+              textarea.select();
+              copied = document.execCommand('copy');
+              document.body.removeChild(textarea);
+            } catch (_) {
+              copied = false;
+            }
+
+            if (feedback && feedback.classList.contains('copy-feedback')) {
+              feedback.textContent = copied ? 'copied!' : 'copy manually';
+              feedback.classList.add('show');
+              clearTimeout(feedbackTimer);
+              feedbackTimer = setTimeout(() => {
+                feedback.classList.remove('show');
+              }, 2000);
+            }
+          });
+        });
+      }
+
+      /**
+       * Full-viewport DPR-scaled Fairy Stardust cursor trail.
+       * Uses the three plugin accent colors plus warm gold, caps at 90 particles,
+       * pauses RAF at 0% idle CPU when empty, respects prefers-reduced-motion,
+       * and integrates with the footer toggle pill.
+       */
+      function setupFairyDust() {
+        const canvas = document.getElementById('fairyDustCanvas');
+        const toggleBtn = document.getElementById('fairyDustToggle');
+        const toggleLabel = document.getElementById('fairyDustLabel');
+        if (!canvas) return;
+
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        const reducedMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+        let enabled = !reducedMotionQuery.matches;
+
+        const MAX_PARTICLES = 90;
+        const SPAWN_DISTANCE_PX = 12;
+
+        // Three plugin accents (Sage, Cerulean, Kraft) + warm sketchbook Gold
+        const PALETTE = [
+          '#2f8578', // Origami Fairy — Sage-Teal
+          '#2f6f99', // Slippery Fairy — Cerulean Blue
+          '#b2622e', // Sandpaper Fairy — Kraft Brown
+          '#c0842c', // Warm Gold
+          '#c0842c'  // Extra subtle gold weight
+        ];
+
+        const particles = [];
+        let rafId = null;
+        let lastFrameTime = 0;
+
+        let lastX = null;
+        let lastY = null;
+        let lastMoveTime = 0;
+        let distAccum = 0;
+
+        let vw = window.innerWidth;
+        let vh = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        function resizeCanvas() {
+          vw = window.innerWidth;
+          vh = window.innerHeight;
+          dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+          canvas.width = Math.max(1, Math.round(vw * dpr));
+          canvas.height = Math.max(1, Math.round(vh * dpr));
+          canvas.style.width = `${vw}px`;
+          canvas.style.height = `${vh}px`;
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+
+        function updateToggleUI() {
+          if (!toggleBtn || !toggleLabel) return;
+          toggleBtn.setAttribute('aria-pressed', String(enabled));
+          toggleLabel.textContent = enabled ? 'fairy dust: on' : 'fairy dust: off';
+          toggleBtn.style.opacity = enabled ? '0.96' : '0.58';
+        }
+
+        function clearAndStop() {
+          particles.length = 0;
+          if (rafId !== null) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+          }
+          ctx.clearRect(0, 0, vw, vh);
+        }
+
+        function pickShape() {
+          const r = Math.random();
+          if (r < 0.45) return 'star';
+          if (r < 0.76) return 'speck';
+          return 'cross';
+        }
+
+        function spawnParticle(x, y, inertiaVx, inertiaVy, isBurst) {
+          if (!enabled) return;
+
+          const shape = pickShape();
+          const color = PALETTE[(Math.random() * PALETTE.length) | 0];
+          const life = 600 + Math.random() * 550;
+
+          let size;
+          if (shape === 'star') {
+            size = (isBurst ? 4.1 : 3.1) + Math.random() * 4.0;
+          } else if (shape === 'cross') {
+            size = (isBurst ? 3.4 : 2.5) + Math.random() * 3.0;
+          } else {
+            size = (isBurst ? 1.9 : 1.4) + Math.random() * 1.9;
+          }
+
+          let vx, vy;
+          if (isBurst) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 16 + Math.random() * 36;
+            vx = Math.cos(angle) * speed;
+            vy = Math.sin(angle) * speed - 6;
+          } else {
+            const angle = Math.random() * Math.PI * 2;
+            const drift = 4 + Math.random() * 13;
+            vx = inertiaVx + Math.cos(angle) * drift;
+            vy = inertiaVy + Math.sin(angle) * drift - 4;
+          }
+
+          particles.push({
+            x: x + (Math.random() - 0.5) * (isBurst ? 4 : 7),
+            y: y + (Math.random() - 0.5) * (isBurst ? 4 : 7),
+            vx,
+            vy,
+            size,
+            shape,
+            color,
+            age: 0,
+            life,
+            rotation: shape === 'cross'
+              ? (Math.random() - 0.5) * 0.7 + 0.2
+              : Math.random() * Math.PI * 2,
+            rotSpeed: (Math.random() - 0.5) * 1.3,
+            wobblePhase: Math.random() * Math.PI * 2,
+            wobbleFreq: 0.0045 + Math.random() * 0.004,
+            wobbleAmp: 6 + Math.random() * 9,
+            twinklePhase: Math.random() * Math.PI * 2,
+            twinkleSpeed: 0.012 + Math.random() * 0.012,
+            maxAlpha: shape === 'speck' ? 0.62 + Math.random() * 0.24 : 0.70 + Math.random() * 0.24
+          });
+
+          if (particles.length > MAX_PARTICLES) {
+            particles.splice(0, particles.length - MAX_PARTICLES);
+          }
+
+          if (rafId === null) {
+            lastFrameTime = performance.now();
+            rafId = requestAnimationFrame(tick);
+          }
+        }
+
+        function drawFourPointStar(p, r, alpha) {
+          const inner = r * 0.2;
+          if (r > 3.5) {
+            ctx.globalAlpha = alpha * 0.16;
+            ctx.fillStyle = p.color;
+            ctx.beginPath();
+            ctx.arc(0, 0, r * 0.76, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.quadraticCurveTo(inner, -inner, r, 0);
+          ctx.quadraticCurveTo(inner, inner, 0, r);
+          ctx.quadraticCurveTo(-inner, inner, -r, 0);
+          ctx.quadraticCurveTo(-inner, -inner, 0, -r);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.globalAlpha = alpha * 0.6;
+          ctx.fillStyle = '#fffdf7';
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(0.55, r * 0.15), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        function drawDustSpeck(p, r, alpha) {
+          ctx.globalAlpha = alpha * 0.22;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.85, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = alpha * 0.86;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.76, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        function drawSparkleCross(p, r, alpha) {
+          ctx.globalAlpha = alpha * 0.88;
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = Math.max(0.85, r * 0.22);
+          ctx.lineCap = 'round';
+
+          ctx.beginPath();
+          ctx.moveTo(-r * 1.05, 0);
+          ctx.lineTo(r * 1.05, 0);
+          ctx.moveTo(0, -r * 0.8);
+          ctx.lineTo(0, r * 0.8);
+          ctx.stroke();
+
+          ctx.globalAlpha = alpha * 0.48;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(0, 0, Math.max(0.55, r * 0.18), 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        function tick(now) {
+          const dtMs = Math.min(50, Math.max(0, now - lastFrameTime));
+          lastFrameTime = now;
+          const dt = dtMs * 0.001;
+
+          ctx.clearRect(0, 0, vw, vh);
+
+          const drag = Math.pow(0.92, dt * 60);
+          const gravity = 13;
+
+          for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i];
+            p.age += dtMs;
+
+            if (p.age >= p.life) {
+              particles.splice(i, 1);
+              continue;
+            }
+
+            const progress = p.age / p.life;
+            p.vx *= drag;
+            p.vy = p.vy * drag + gravity * dt;
+            const wobbleX = Math.sin(p.age * p.wobbleFreq + p.wobblePhase) * p.wobbleAmp * dt;
+            p.x += p.vx * dt + wobbleX;
+            p.y += p.vy * dt;
+            p.rotation += p.rotSpeed * dt;
+
+            const fadeIn = progress < 0.12 ? progress / 0.12 : 1;
+            const fadeOut = Math.pow(1 - progress, 1.85);
+            const twinkle = 0.74 + 0.26 * Math.sin(p.age * p.twinkleSpeed + p.twinklePhase);
+            const alpha = p.maxAlpha * fadeIn * fadeOut * twinkle;
+            const radius = p.size * (0.3 + 0.7 * Math.pow(1 - progress, 0.7));
+
+            if (alpha <= 0.01 || radius <= 0.25) continue;
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rotation);
+
+            if (p.shape === 'star') {
+              drawFourPointStar(p, radius, alpha);
+            } else if (p.shape === 'speck') {
+              drawDustSpeck(p, radius, alpha);
+            } else {
+              drawSparkleCross(p, radius, alpha);
+            }
+
+            ctx.restore();
+          }
+
+          if (particles.length > 0 && enabled) {
+            rafId = requestAnimationFrame(tick);
+          } else {
+            rafId = null;
+            if (particles.length === 0) {
+              ctx.clearRect(0, 0, vw, vh);
+            }
+          }
+        }
+
+        function handlePointerMove(e) {
+          if (!enabled) return;
+          const x = e.clientX;
+          const y = e.clientY;
+          const now = performance.now();
+
+          if (lastX === null || lastY === null) {
+            lastX = x;
+            lastY = y;
+            lastMoveTime = now;
+            return;
+          }
+
+          const dx = x - lastX;
+          const dy = y - lastY;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist > 220) {
+            lastX = x;
+            lastY = y;
+            lastMoveTime = now;
+            distAccum = 0;
+            return;
+          }
+
+          const dtSec = Math.max(0.008, (now - lastMoveTime) * 0.001);
+          const inertiaVx = Math.max(-42, Math.min(42, (dx / dtSec) * 0.045));
+          const inertiaVy = Math.max(-42, Math.min(42, (dy / dtSec) * 0.045));
+
+          distAccum += dist;
+          if (distAccum >= SPAWN_DISTANCE_PX) {
+            const steps = Math.min(3, Math.floor(distAccum / SPAWN_DISTANCE_PX));
+            distAccum -= steps * SPAWN_DISTANCE_PX;
+
+            for (let s = 1; s <= steps; s++) {
+              const frac = s / steps;
+              const sx = lastX + dx * frac;
+              const sy = lastY + dy * frac;
+              const count = Math.random() < 0.35 ? 2 : 1;
+              for (let c = 0; c < count; c++) {
+                spawnParticle(sx, sy, inertiaVx, inertiaVy, false);
+              }
+            }
+          }
+
+          lastX = x;
+          lastY = y;
+          lastMoveTime = now;
+        }
+
+        function handlePointerDown(e) {
+          if (!enabled) return;
+          if (toggleBtn && toggleBtn.contains(e.target)) return;
+          const burstCount = 6 + ((Math.random() * 3) | 0);
+          for (let i = 0; i < burstCount; i++) {
+            spawnParticle(e.clientX, e.clientY, 0, 0, true);
+          }
+        }
+
+        function handlePointerLeave() {
+          lastX = null;
+          lastY = null;
+          distAccum = 0;
+        }
+
+        resizeCanvas();
+        updateToggleUI();
+
+        window.addEventListener('resize', resizeCanvas, { passive: true });
+        window.addEventListener('pointermove', handlePointerMove, { passive: true });
+        window.addEventListener('pointerdown', handlePointerDown, { passive: true });
+        document.addEventListener('mouseleave', handlePointerLeave, { passive: true });
+
+        if (reducedMotionQuery.addEventListener) {
+          reducedMotionQuery.addEventListener('change', (ev) => {
+            if (ev.matches) {
+              enabled = false;
+              clearAndStop();
+              updateToggleUI();
+            }
+          });
+        }
+
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', () => {
+            enabled = !enabled;
+            if (!enabled) {
+              clearAndStop();
+            }
+            updateToggleUI();
+          });
+        }
+      }
+
+      /* =======================================================================
+         INITIALIZE PAGE
+         ======================================================================= */
+      try {
+        renderPluginCards();
+        setupInstallTabs();
+        setupPathCopyButtons();
+        setupFairyDust();
+      } catch (err) {
+        console.error('Sylredhel page initialization error:', err);
+      }
+    })();
+  </script>
+</body>
+</html>
