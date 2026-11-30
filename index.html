@@ -27,7 +27,8 @@
             sage: '#2f8578',
             cerulean: '#2f6f99',
             kraft: '#b2622e',
-            gold: '#c0842c'
+            plum: '#73538c',
+            gold: '#b88228'
           },
           fontFamily: {
             serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
@@ -53,7 +54,8 @@
       --sage: #2f8578;
       --cerulean: #2f6f99;
       --kraft: #b2622e;
-      --gold: #c0842c;
+      --plum: #73538c;
+      --gold: #b88228;
     }
 
     *, *::before, *::after {
@@ -663,6 +665,50 @@
               <circle cx="16.0" cy="15.6" r="0.85" fill="#b2622e" />
             </svg>
           `
+        },
+        {
+          name: 'Sine Fairy',
+          version: 'v1.1.0',
+          description: '4096-pt WOLA lookahead 20-harmonic phase-locked sine denoiser & linear-phase surgical low-cut.',
+          accent: '#73538c',
+          accentSoft: 'rgba(115, 83, 140, 0.11)',
+          windowsUrl: 'https://github.com/Sylredhel/Sine-Fairy/releases/download/fae/Sylredhel-SineFairy-v1.1.0-Windows-VST3.zip',
+          macosUrl: 'https://github.com/Sylredhel/Sine-Fairy/releases/download/fae/Sylredhel-SineFairy-v1.1.0-macOS-VST3-AU.zip',
+          // Hand-drawn pure sine wave over framed harmonic guides SVG
+          icon: `
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.6" fill="rgba(115, 83, 140, 0.16)" stroke="#2f2c28" stroke-width="1.35" />
+              <path d="M4.2 12 H19.8" stroke="#2f2c28" stroke-width="0.95" stroke-linecap="round" stroke-dasharray="2 2.2" />
+              <path
+                d="M4.4 12 C6.4 5.4 9.8 5.4 12 12 C14.2 18.6 17.6 18.6 19.6 12"
+                stroke="#73538c"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <circle cx="8.1" cy="7.1" r="1.05" fill="#2f2c28" />
+              <circle cx="15.9" cy="16.9" r="1.05" fill="#2f2c28" />
+            </svg>
+          `
+        },
+        {
+          name: 'Choir Fairy',
+          version: 'v2.0.0',
+          description: 'Lookahead 20-harmonic SMS stereo vocal & synth choir doubler with linear-phase air restoration.',
+          accent: '#b88228',
+          accentSoft: 'rgba(184, 130, 40, 0.11)',
+          windowsUrl: 'https://github.com/Sylredhel/Choir-Fairy/releases/download/fae/Sylredhel-ChoirFairy-v2.0.0-Windows-VST3.zip',
+          macosUrl: 'https://github.com/Sylredhel/Choir-Fairy/releases/download/fae/Sylredhel-ChoirFairy-v2.0.0-macOS-VST3-AU.zip',
+          // Hand-drawn paired choir music notes with warm golden harmonic halo SVG
+          icon: `
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <ellipse cx="12.6" cy="5.2" rx="6.2" ry="1.8" fill="rgba(184, 130, 40, 0.22)" stroke="#b88228" stroke-width="1.15" />
+              <path d="M9.4 16.8 V8.8 L17.6 7.3 V15.3" stroke="#2f2c28" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M9.4 11.4 L17.6 9.9" stroke="#b88228" stroke-width="1.25" stroke-linecap="round" />
+              <ellipse cx="7.4" cy="17.2" rx="2.4" ry="1.8" fill="rgba(184, 130, 40, 0.28)" stroke="#2f2c28" stroke-width="1.35" />
+              <ellipse cx="15.6" cy="15.7" rx="2.4" ry="1.8" fill="rgba(184, 130, 40, 0.28)" stroke="#2f2c28" stroke-width="1.35" />
+            </svg>
+          `
         }
         /* Template for future Sylredhel plugins:
         ,{
@@ -870,12 +916,13 @@
         const MAX_PARTICLES = 90;
         const SPAWN_DISTANCE_PX = 12;
 
-        // Three plugin accents (Sage, Cerulean, Kraft) + warm sketchbook Gold
+        // Five plugin accents (Sage, Cerulean, Kraft, Plum, Warm Gold)
         const PALETTE = [
           '#2f8578', // Origami Fairy — Sage-Teal
           '#2f6f99', // Slippery Fairy — Cerulean Blue
           '#b2622e', // Sandpaper Fairy — Kraft Brown
-          '#c0842c', // Warm Gold
+          '#73538c', // Sine Fairy — Dusty Plum Violet
+          '#b88228', // Choir Fairy — Warm Gold Ochre
           '#c0842c'  // Extra subtle gold weight
         ];
 
